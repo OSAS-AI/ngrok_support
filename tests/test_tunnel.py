@@ -2,7 +2,9 @@ from unittest.mock import patch
 
 import pytest
 
-from src.ngrok_support.tunnel import connect_ngrok, disconnect_ngrok
+from src.ngrok_support.tunnel import _host_header_policy, connect_ngrok, disconnect_ngrok
+
+POLICY = _host_header_policy("localhost:11434")
 
 
 class TestConnectNgrok:
@@ -38,15 +40,26 @@ class TestConnectNgrok:
         mock_ngrok.connect.return_value.public_url = "https://abc.ngrok.io"
         connect_ngrok(addr=11434, proto="http", host_header="localhost:11434")
         mock_ngrok.connect.assert_called_once_with(
-            addr=11434, proto="http", host_header="localhost:11434"
+            addr=11434, proto="http", traffic_policy=POLICY
         )
+
+    @patch("src.ngrok_support.tunnel.ngrok")
+    def test_connect_tcp_has_no_host_header_policy(self, mock_ngrok):
+        mock_ngrok.connect.return_value.public_url = "tcp://0.tcp.ngrok.io:1234"
+        connect_ngrok(addr=22, proto="tcp")
+        mock_ngrok.connect.assert_called_once_with(addr=22, proto="tcp")
+
+    def test_host_header_policy_sets_host(self):
+        action = POLICY["on_http_request"][0]["actions"][0]
+        assert action["type"] == "add-headers"
+        assert action["config"]["headers"]["host"] == "localhost:11434"
 
     @patch("src.ngrok_support.tunnel.ngrok")
     def test_connect_with_bind_host(self, mock_ngrok):
         mock_ngrok.connect.return_value.public_url = "https://abc.ngrok.io"
         connect_ngrok(addr=11434, bind_host="192.168.1.1")
         mock_ngrok.connect.assert_called_once_with(
-            addr="192.168.1.1:11434", proto="http", host_header="localhost:11434"
+            addr="192.168.1.1:11434", proto="http", traffic_policy=POLICY
         )
 
     @patch("src.ngrok_support.tunnel.ngrok")
@@ -54,7 +67,7 @@ class TestConnectNgrok:
         mock_ngrok.connect.return_value.public_url = "https://abc.ngrok.io"
         connect_ngrok(addr=11434, bind_host="localhost")
         mock_ngrok.connect.assert_called_once_with(
-            addr=11434, proto="http", host_header="localhost:11434"
+            addr=11434, proto="http", traffic_policy=POLICY
         )
 
     @patch("src.ngrok_support.tunnel.ngrok")
@@ -62,7 +75,7 @@ class TestConnectNgrok:
         mock_ngrok.connect.return_value.public_url = "https://abc.ngrok.io"
         connect_ngrok(addr=11434, bind_host="127.0.0.1")
         mock_ngrok.connect.assert_called_once_with(
-            addr=11434, proto="http", host_header="localhost:11434"
+            addr=11434, proto="http", traffic_policy=POLICY
         )
 
     @patch("src.ngrok_support.tunnel.ngrok")
@@ -70,7 +83,7 @@ class TestConnectNgrok:
         mock_ngrok.connect.return_value.public_url = "https://abc.ngrok.io"
         connect_ngrok(addr=11434, bind_host="")
         mock_ngrok.connect.assert_called_once_with(
-            addr=11434, proto="http", host_header="localhost:11434"
+            addr=11434, proto="http", traffic_policy=POLICY
         )
 
 
