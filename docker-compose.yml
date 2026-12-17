@@ -1,0 +1,12 @@
+services:
+  ngrok-support:
+    build: .
+    image: ngrok-support:latest
+    container_name: ngrok-support
+    # Host network so the tunnel reaches services on the server's 127.0.0.1 (e.g. Ollama on 11436).
+    # Linux only.
+    network_mode: host
+    env_file:
+      - secrets/.env
+    restart: unless-stopped
+    # Extra CLI options, e.g.: command: ["--port", "11436"]
